@@ -1,0 +1,25 @@
+# Gradle files
+.gradle/
+build/
+app/build/
+
+# Android Studio / IntelliJ files
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# Local configuration
+local.properties
+
+# Log files
+*.log
+compile.log
+
+# Kotlin-specific
+.kotlin/
+
+# OS-specific files
+.DS_Store
+Thumbs.db
