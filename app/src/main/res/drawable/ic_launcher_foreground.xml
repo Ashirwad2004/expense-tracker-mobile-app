@@ -4,19 +4,39 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Wallet representation -->
-    <path
-        android:fillColor="#0D9488"
-        android:pathData="M29,35h50c2.2,0 4,1.8 4,4v30c0,2.2 -1.8,4 -4,4H29c-2.2,0 -4,-1.8 -4,-4V39C25,36.8 26.8,35 29,35Z" />
-    <path
-        android:fillColor="#14B8A6"
-        android:pathData="M29,35h42v38H29C26.8,73 25,71.2 25,69V39C25,36.8 26.8,35 29,35Z" />
-    <!-- Wallet flap -->
-    <path
-        android:fillColor="#0F766E"
-        android:pathData="M69,45h14c1.1,0 2,0.9 2,2v10c0,1.1 -0.9,2 -2,2H69c-1.1,0 -2,-0.9 -2,-2V47C67,45.9 67.9,45 69,45Z" />
-    <!-- Wallet snap -->
-    <path
-        android:fillColor="#F59E0B"
-        android:pathData="M73,50c1.1,0 2,0.9 2,2s-0.9,2 -2,2s-2,-0.9 -2,-2S71.9,50 73,50z" />
+    
+    <!-- Centered white outline wallet matching the user's logo -->
+    <group
+        android:translateX="26"
+        android:translateY="26"
+        android:scaleX="2.3"
+        android:scaleY="2.3">
+        
+        <!-- Main Wallet Body Outline -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000"
+            android:pathData="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+            
+        <!-- Top Flap Outline -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000"
+            android:pathData="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+            
+        <!-- Tab/Snap Outline -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000"
+            android:pathData="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+    </group>
 </vector>

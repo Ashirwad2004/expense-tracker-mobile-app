@@ -16,10 +16,18 @@ import com.personal.expensetracker.domain.model.Budget
 import com.personal.expensetracker.domain.model.Category
 import com.personal.expensetracker.domain.model.Expense
 import com.personal.expensetracker.domain.repository.ExpenseRepository
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import java.net.HttpURLConnection
+import java.net.URL
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileWriter
@@ -44,16 +52,61 @@ class ExpenseRepositoryImpl(
         expenseDao.getExpenseById(id)?.toDomain()
     }
 
+    private fun triggerImmediateSync() {
+        try {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+
+            val syncRequest = OneTimeWorkRequestBuilder<com.personal.expensetracker.data.sync.SyncWorker>()
+                .setConstraints(constraints)
+                .build()
+
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "ExpenseTrackerImmediateSync",
+                ExistingWorkPolicy.REPLACE,
+                syncRequest
+            )
+        } catch (e: Exception) {
+            android.util.Log.e("ExpenseRepository", "Failed to trigger immediate sync", e)
+        }
+    }
+
+    private fun deleteExpenseFromSupabase(remoteId: String?) {
+        if (remoteId == null) return
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val url = URL("https://mimremmiwehqzrxthdgn.supabase.co/rest/v1/expenses?id=eq.$remoteId")
+                val conn = url.openConnection() as HttpURLConnection
+                conn.requestMethod = "DELETE"
+                conn.setRequestProperty("apikey", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1pbXJlbW1pd2VocXpyeHRoZGduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA0MzQ0NzYsImV4cCI6MjA3NjAxMDQ3Nn0.Fgo3-RIUWuv1WIgLZi0DLdhILs61LkOjNTTzzxUsrC8")
+                
+                val serviceKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1pbXJlbW1pd2VocXpyeHRoZGduIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2MDQzNDQ3NiwiZXhwIjoyMDc2MDEwNDc2fQ.nuhCW4-T-uoUGBIEDacZpyD2jmsvJgHF_8stB4eV7K4"
+                conn.setRequestProperty("Authorization", "Bearer $serviceKey")
+
+                val responseCode = conn.responseCode
+                android.util.Log.d("ExpenseRepository", "Supabase DELETE response: $responseCode")
+            } catch (e: Exception) {
+                android.util.Log.e("ExpenseRepository", "Failed to delete expense from Supabase", e)
+            }
+        }
+    }
+
     override suspend fun insertExpense(expense: Expense): Long = withContext(Dispatchers.IO) {
-        expenseDao.insertExpense(ExpenseEntity.fromDomain(expense))
+        val rowId = expenseDao.insertExpense(ExpenseEntity.fromDomain(expense))
+        triggerImmediateSync()
+        rowId
     }
 
     override suspend fun updateExpense(expense: Expense) = withContext(Dispatchers.IO) {
         expenseDao.updateExpense(ExpenseEntity.fromDomain(expense))
+        triggerImmediateSync()
     }
 
     override suspend fun deleteExpense(expense: Expense) = withContext(Dispatchers.IO) {
         expenseDao.deleteExpense(ExpenseEntity.fromDomain(expense))
+        deleteExpenseFromSupabase(expense.remoteId)
+        triggerImmediateSync()
     }
 
     override suspend fun getUnsyncedExpenses(userId: String): List<Expense> = withContext(Dispatchers.IO) {

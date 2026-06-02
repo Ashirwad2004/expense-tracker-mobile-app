@@ -13,6 +13,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
 
 class AuthRepositoryImpl(
     private val context: Context,
@@ -64,27 +71,80 @@ class AuthRepositoryImpl(
         }
     }
 
-    override fun loginWithEmail(email: String, password: String): Flow<Result<User>> = callbackFlow {
-        if (firebaseAuth != null) {
-            firebaseAuth!!.signInWithEmailAndPassword(email, password)
-                .addOnSuccessListener { result ->
-                    val fbUser = result.user
-                    if (fbUser != null) {
-                        val user = User(fbUser.uid, fbUser.email, fbUser.displayName ?: "User", false)
-                        saveLocalSession(user)
-                        _currentUser.value = user
-                        trySend(Result.success(user))
-                    } else {
-                        trySend(Result.failure(Exception("Firebase user is null")))
-                    }
+    private fun performSupabaseAuthRequest(endpoint: String, payload: JSONObject): JSONObject? {
+        try {
+            val url = URL("https://mimremmiwehqzrxthdgn.supabase.co/auth/v1/$endpoint")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.setRequestProperty("apikey", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1pbXJlbW1pd2VocXpyeHRoZGduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA0MzQ0NzYsImV4cCI6MjA3NjAxMDQ3Nn0.Fgo3-RIUWuv1WIgLZi0DLdhILs61LkOjNTTzzxUsrC8")
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.doOutput = true
+            conn.doInput = true
+
+            val wr = OutputStreamWriter(conn.outputStream)
+            wr.write(payload.toString())
+            wr.flush()
+            wr.close()
+
+            val responseCode = conn.responseCode
+            if (responseCode == HttpURLConnection.HTTP_OK || responseCode == HttpURLConnection.HTTP_CREATED) {
+                val reader = BufferedReader(InputStreamReader(conn.inputStream))
+                val response = StringBuilder()
+                var line: String?
+                while (reader.readLine().also { line = it } != null) {
+                    response.append(line)
                 }
-                .addOnFailureListener { exception ->
-                    // Fallback to offline credentials check
+                reader.close()
+                return JSONObject(response.toString())
+            } else {
+                val errStream = conn.errorStream
+                if (errStream != null) {
+                    val reader = BufferedReader(InputStreamReader(errStream))
+                    val response = StringBuilder()
+                    var line: String?
+                    while (reader.readLine().also { line = it } != null) {
+                        response.append(line)
+                    }
+                    reader.close()
+                    android.util.Log.e("SupabaseAuth", "Error Response: $response")
+                }
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("SupabaseAuth", "Request failed", e)
+        }
+        return null
+    }
+
+    override fun loginWithEmail(email: String, password: String): Flow<Result<User>> = callbackFlow {
+        launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val payload = JSONObject().apply {
+                    put("email", email)
+                    put("password", password)
+                }
+                val resultObj = performSupabaseAuthRequest("token?grant_type=password", payload)
+                if (resultObj != null) {
+                    val accessToken = resultObj.getString("access_token")
+                    val userObj = resultObj.getJSONObject("user")
+                    val uid = userObj.getString("id")
+                    val userEmail = userObj.optString("email", email)
+
+                    localPrefs.edit()
+                        .putString("supabase_access_token", accessToken)
+                        .putString("supabase_user_id", uid)
+                        .apply()
+
+                    val user = User(uid, userEmail, "User", false)
+                    saveLocalSession(user)
+                    saveLocalAuthCredentials(email, password, "User")
+                    _currentUser.value = user
+                    trySend(Result.success(user))
+                } else {
                     verifyOfflineCredentials(email, password)
                 }
-        } else {
-            // Local-only mode
-            verifyOfflineCredentials(email, password)
+            } catch (e: Exception) {
+                verifyOfflineCredentials(email, password)
+            }
         }
         awaitClose { }
     }
@@ -119,27 +179,35 @@ class AuthRepositoryImpl(
         password: String,
         displayName: String?
     ): Flow<Result<User>> = callbackFlow {
-        if (firebaseAuth != null) {
-            firebaseAuth!!.createUserWithEmailAndPassword(email, password)
-                .addOnSuccessListener { result ->
-                    val fbUser = result.user
-                    if (fbUser != null) {
-                        val user = User(fbUser.uid, fbUser.email, displayName ?: "User", false)
-                        saveLocalSession(user)
-                        saveLocalAuthCredentials(email, password, displayName ?: "User")
-                        _currentUser.value = user
-                        trySend(Result.success(user))
-                    } else {
-                        trySend(Result.failure(Exception("Firebase registration returned empty user")))
-                    }
+        launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val payload = JSONObject().apply {
+                    put("email", email)
+                    put("password", password)
                 }
-                .addOnFailureListener { exception ->
-                    // Offline fallback: register locally
+                val resultObj = performSupabaseAuthRequest("signup", payload)
+                if (resultObj != null) {
+                    val accessToken = resultObj.optString("access_token", "")
+                    val userObj = resultObj.getJSONObject("user")
+                    val uid = userObj.getString("id")
+                    val userEmail = userObj.optString("email", email)
+
+                    localPrefs.edit()
+                        .putString("supabase_access_token", accessToken)
+                        .putString("supabase_user_id", uid)
+                        .apply()
+
+                    val user = User(uid, userEmail, displayName ?: "User", false)
+                    saveLocalSession(user)
+                    saveLocalAuthCredentials(email, password, displayName ?: "User")
+                    _currentUser.value = user
+                    trySend(Result.success(user))
+                } else {
                     registerOfflineCredentials(email, password, displayName)
                 }
-        } else {
-            // Local-only registration
-            registerOfflineCredentials(email, password, displayName)
+            } catch (e: Exception) {
+                registerOfflineCredentials(email, password, displayName)
+            }
         }
         awaitClose { }
     }
@@ -152,7 +220,7 @@ class AuthRepositoryImpl(
         val hash = securityManager.hashPin(password)
         val uid = "local_" + email.hashCode()
         val user = User(uid, email, displayName ?: "User", false)
-        
+
         localPrefs.edit()
             .putString(KEY_LOCAL_PW_HASH_PREFIX + email, hash)
             .putString(KEY_LOCAL_NAME_PREFIX + email, displayName ?: "User")
@@ -164,8 +232,6 @@ class AuthRepositoryImpl(
     }
 
     override fun loginWithGoogle(idToken: String): Flow<Result<User>> = flow {
-        // Since we are mocking the sync backend/offline first, we will accept Google Login and return a user.
-        // Google Sign In can be linked to Firebase.
         val uid = "google_" + idToken.hashCode()
         val user = User(uid, "googleuser@gmail.com", "Google User", false)
         saveLocalSession(user)
@@ -182,6 +248,10 @@ class AuthRepositoryImpl(
 
     override fun logout(): Flow<Result<Unit>> = flow {
         firebaseAuth?.signOut()
+        localPrefs.edit()
+            .remove("supabase_access_token")
+            .remove("supabase_user_id")
+            .apply()
         clearLocalSession()
         _currentUser.value = null
         emit(Result.success(Unit))

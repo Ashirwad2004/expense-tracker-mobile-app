@@ -8,5 +8,6 @@ data class Expense(
     val paymentMethod: String,
     val notes: String,
     val userId: String,
-    val isSynced: Boolean = false
+    val isSynced: Boolean = false,
+    val remoteId: String? = null
 )

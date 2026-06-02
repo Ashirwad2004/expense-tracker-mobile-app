@@ -13,7 +13,7 @@ import com.personal.expensetracker.data.database.entities.ExpenseEntity
 
 @Database(
     entities = [ExpenseEntity::class, BudgetEntity::class, CategoryEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class ExpenseDatabase : RoomDatabase() {
@@ -31,7 +31,9 @@ abstract class ExpenseDatabase : RoomDatabase() {
                     context.applicationContext,
                     ExpenseDatabase::class.java,
                     "expense_tracker_db"
-                ).build()
+                )
+                .fallbackToDestructiveMigration(true)
+                .build()
                 INSTANCE = instance
                 instance
             }

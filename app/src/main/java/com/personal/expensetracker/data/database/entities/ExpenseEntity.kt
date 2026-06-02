@@ -13,7 +13,8 @@ data class ExpenseEntity(
     val paymentMethod: String,
     val notes: String,
     val userId: String,
-    val isSynced: Boolean = false
+    val isSynced: Boolean = false,
+    val remoteId: String? = null
 ) {
     fun toDomain(): Expense = Expense(
         id = id,
@@ -23,7 +24,8 @@ data class ExpenseEntity(
         paymentMethod = paymentMethod,
         notes = notes,
         userId = userId,
-        isSynced = isSynced
+        isSynced = isSynced,
+        remoteId = remoteId
     )
 
     companion object {
@@ -35,7 +37,8 @@ data class ExpenseEntity(
             paymentMethod = expense.paymentMethod,
             notes = expense.notes,
             userId = expense.userId,
-            isSynced = expense.isSynced
+            isSynced = expense.isSynced,
+            remoteId = expense.remoteId
         )
     }
 }
