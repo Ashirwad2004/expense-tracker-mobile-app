@@ -47,4 +47,16 @@ class ExpenseUseCases(private val repository: ExpenseRepository) {
 
     suspend fun exportPDF(expenses: List<Expense>): ByteArray =
         repository.exportToPDF(expenses)
+
+    fun getDeletedExpenses(userId: String): Flow<List<com.personal.expensetracker.domain.model.DeletedExpense>> =
+        repository.getDeletedExpenses(userId)
+
+    suspend fun deleteDeletedExpense(expense: com.personal.expensetracker.domain.model.DeletedExpense) =
+        repository.deleteDeletedExpense(expense)
+
+    suspend fun restoreDeletedExpense(expense: com.personal.expensetracker.domain.model.DeletedExpense) =
+        repository.restoreDeletedExpense(expense)
+
+    suspend fun emptyRecycleBin(userId: String) =
+        repository.emptyRecycleBin(userId)
 }

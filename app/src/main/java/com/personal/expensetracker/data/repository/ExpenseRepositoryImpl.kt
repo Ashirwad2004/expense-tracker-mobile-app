@@ -9,12 +9,15 @@ import android.graphics.pdf.PdfDocument
 import com.personal.expensetracker.data.database.daos.BudgetDao
 import com.personal.expensetracker.data.database.daos.CategoryDao
 import com.personal.expensetracker.data.database.daos.ExpenseDao
+import com.personal.expensetracker.data.database.daos.DeletedExpenseDao
 import com.personal.expensetracker.data.database.entities.BudgetEntity
 import com.personal.expensetracker.data.database.entities.CategoryEntity
 import com.personal.expensetracker.data.database.entities.ExpenseEntity
+import com.personal.expensetracker.data.database.entities.DeletedExpenseEntity
 import com.personal.expensetracker.domain.model.Budget
 import com.personal.expensetracker.domain.model.Category
 import com.personal.expensetracker.domain.model.Expense
+import com.personal.expensetracker.domain.model.DeletedExpense
 import com.personal.expensetracker.domain.repository.ExpenseRepository
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -39,7 +42,8 @@ class ExpenseRepositoryImpl(
     private val context: Context,
     private val expenseDao: ExpenseDao,
     private val budgetDao: BudgetDao,
-    private val categoryDao: CategoryDao
+    private val categoryDao: CategoryDao,
+    private val deletedExpenseDao: DeletedExpenseDao
 ) : ExpenseRepository {
 
     override fun getExpenses(userId: String): Flow<List<Expense>> {
@@ -104,6 +108,18 @@ class ExpenseRepositoryImpl(
     }
 
     override suspend fun deleteExpense(expense: Expense) = withContext(Dispatchers.IO) {
+        val deletedExpense = DeletedExpense(
+            amount = expense.amount,
+            category = expense.category,
+            date = expense.date,
+            paymentMethod = expense.paymentMethod,
+            notes = expense.notes,
+            userId = expense.userId,
+            deletedAt = System.currentTimeMillis(),
+            remoteId = expense.remoteId
+        )
+        deletedExpenseDao.insertDeletedExpense(DeletedExpenseEntity.fromDomain(deletedExpense))
+
         expenseDao.deleteExpense(ExpenseEntity.fromDomain(expense))
         deleteExpenseFromSupabase(expense.remoteId)
         triggerImmediateSync()
@@ -319,5 +335,38 @@ class ExpenseRepositoryImpl(
         pdfDocument.writeTo(outputStream)
         pdfDocument.close()
         outputStream.toByteArray()
+    }
+
+    override fun getDeletedExpenses(userId: String): Flow<List<DeletedExpense>> {
+        return deletedExpenseDao.getDeletedExpenses(userId).map { list ->
+            list.map { it.toDomain() }
+        }
+    }
+
+    override suspend fun deleteDeletedExpense(expense: DeletedExpense) = withContext(Dispatchers.IO) {
+        deletedExpenseDao.deleteDeletedExpense(DeletedExpenseEntity.fromDomain(expense))
+    }
+
+    override suspend fun restoreDeletedExpense(expense: DeletedExpense) = withContext(Dispatchers.IO) {
+        // Remove from deleted list
+        deletedExpenseDao.deleteDeletedExpense(DeletedExpenseEntity.fromDomain(expense))
+        
+        // Restore to active list (isSynced will be false so it uploads again)
+        val activeExpense = Expense(
+            amount = expense.amount,
+            category = expense.category,
+            date = expense.date,
+            paymentMethod = expense.paymentMethod,
+            notes = expense.notes,
+            userId = expense.userId,
+            isSynced = false,
+            remoteId = expense.remoteId
+        )
+        expenseDao.insertExpense(ExpenseEntity.fromDomain(activeExpense))
+        triggerImmediateSync()
+    }
+
+    override suspend fun emptyRecycleBin(userId: String) = withContext(Dispatchers.IO) {
+        deletedExpenseDao.clearAllDeletedExpenses(userId)
     }
 }

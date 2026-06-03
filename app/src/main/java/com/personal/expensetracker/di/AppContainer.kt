@@ -30,7 +30,8 @@ class AppContainer(private val context: Context) {
             context = context,
             expenseDao = database.expenseDao,
             budgetDao = database.budgetDao,
-            categoryDao = database.categoryDao
+            categoryDao = database.categoryDao,
+            deletedExpenseDao = database.deletedExpenseDao
         )
     }
 

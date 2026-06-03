@@ -85,7 +85,8 @@ import com.personal.expensetracker.ui.screens.dashboard.getCategoryIcon
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onNavigateToLogin: () -> Unit,
-    onSetupPinClick: () -> Unit
+    onSetupPinClick: () -> Unit,
+    onRecycleBinClick: () -> Unit
 ) {
     val context = LocalContext.current
     val user by viewModel.currentUserState.collectAsState()
@@ -452,6 +453,44 @@ fun SettingsScreen(
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Text("Queuing sync tasks...", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                     }
+                }
+            }
+        }
+
+        // Recycle Bin Card
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                .clickable { onRecycleBinClick() },
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f))
+        ) {
+            Row(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Recycle Bin",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "View and restore recently deleted transactions",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

@@ -14,6 +14,11 @@ interface ExpenseRepository {
     suspend fun getUnsyncedExpenses(userId: String): List<Expense>
     suspend fun markExpensesSynced(ids: List<Int>)
 
+    fun getDeletedExpenses(userId: String): Flow<List<com.personal.expensetracker.domain.model.DeletedExpense>>
+    suspend fun deleteDeletedExpense(expense: com.personal.expensetracker.domain.model.DeletedExpense)
+    suspend fun restoreDeletedExpense(expense: com.personal.expensetracker.domain.model.DeletedExpense)
+    suspend fun emptyRecycleBin(userId: String)
+
     fun getBudgets(userId: String): Flow<List<Budget>>
     fun getBudgetForMonth(userId: String, month: String): Flow<Budget?>
     suspend fun insertBudget(budget: Budget): Long

@@ -44,6 +44,8 @@ import com.personal.expensetracker.ui.screens.expense.ExpenseListScreen
 import com.personal.expensetracker.ui.screens.expense.ExpenseViewModel
 import com.personal.expensetracker.ui.screens.settings.SettingsScreen
 import com.personal.expensetracker.ui.screens.settings.SettingsViewModel
+import com.personal.expensetracker.ui.screens.recyclebin.RecycleBinScreen
+import com.personal.expensetracker.ui.screens.recyclebin.RecycleBinViewModel
 
 @Suppress("UNCHECKED_CAST")
 class ViewModelFactory<T : ViewModel>(private val creator: () -> T) : ViewModelProvider.Factory {
@@ -179,6 +181,22 @@ fun NavGraph(
                 onSetupSuccess = { navController.popBackStack() }
             )
         }
+
+        // Recycle Bin
+        composable(Screen.RecycleBin.route) {
+            val recycleBinViewModel: RecycleBinViewModel = viewModel(
+                factory = ViewModelFactory {
+                    RecycleBinViewModel(
+                        authUseCases = appContainer.authUseCases,
+                        expenseUseCases = appContainer.expenseUseCases
+                    )
+                }
+            )
+            RecycleBinScreen(
+                viewModel = recycleBinViewModel,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
     }
 }
 
@@ -269,7 +287,8 @@ fun MainContainerScaffold(
                                 popUpTo(0) { inclusive = true }
                             }
                         },
-                        onSetupPinClick = { navController.navigate("setup_pin") }
+                        onSetupPinClick = { navController.navigate("setup_pin") },
+                        onRecycleBinClick = { navController.navigate(Screen.RecycleBin.route) }
                     )
                 }
                 else -> {}
